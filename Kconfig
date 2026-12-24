@@ -1,0 +1,163 @@
+menuconfig TLK_FREERTOS_KERNEL
+    bool "Enable FreeRTOS Kernel"
+    depends on !TLK_BLE_CONTROLLER && !TLK_BLE_HOST
+    select TLK_OS
+    select TLK_PLIC
+    select TLK_OS_USES_MTIMER
+    select TLK_OS_USES_ECALL
+    # The kernel tick runs on the MTIMER, the driver's PM hooks recover it after a sleep
+    select TLK_MTIMER if TLK_PM
+
+if TLK_FREERTOS_KERNEL
+
+choice TLK_FREERTOS_ALLOCATION
+    prompt "Kernel object allocation"
+    default TLK_FREERTOS_ALLOCATION_DYNAMIC
+    help
+        Defines the allocation of the kernel objects (tasks, queues, etc.).
+        A custom FreeRTOSConfig.h must match this choice.
+
+config TLK_FREERTOS_ALLOCATION_DYNAMIC
+    bool "Dynamic only"
+
+config TLK_FREERTOS_ALLOCATION_STATIC
+    bool "Static only (no kernel heap)"
+    # malloc() stays on the picolibc allocator, which isn't thread-safe
+    select TLK_MEMORY_HEAP_GROWS
+
+config TLK_FREERTOS_ALLOCATION_BOTH
+    bool "Static and dynamic"
+
+endchoice # TLK_FREERTOS_ALLOCATION
+
+config TLK_FREERTOS_STATIC_ALLOCATION
+    def_bool !TLK_FREERTOS_ALLOCATION_DYNAMIC
+
+config TLK_FREERTOS_DYNAMIC_ALLOCATION
+    def_bool !TLK_FREERTOS_ALLOCATION_STATIC
+    select TLK_MEMORY_HEAP
+
+choice TLK_FREERTOS_HEAP
+    prompt "Heap implementation"
+    default TLK_FREERTOS_HEAP_5
+    depends on TLK_FREERTOS_DYNAMIC_ALLOCATION
+
+config TLK_FREERTOS_HEAP_1
+    bool "heap_1 (allocate only, no free)"
+    help
+        Fixed size. free() of a non-NULL pointer (and so realloc()) asserts.
+
+config TLK_FREERTOS_HEAP_2
+    bool "heap_2 (best fit, doesn't coalesce freed blocks)"
+    help
+        Fixed size. Fragments with varying allocation sizes, prefer heap_4.
+
+config TLK_FREERTOS_HEAP_4
+    bool "heap_4 (first fit, coalesces freed blocks)"
+    help
+        Fixed size.
+
+config TLK_FREERTOS_HEAP_5
+    bool "heap_5 (heap_4 over the heap region from the linker script)"
+    select TLK_MEMORY_HEAP_GROWS
+    help
+        The heap_4 algorithm, takes the RAM up to its end (the heap size is the minimum).
+
+endchoice # TLK_FREERTOS_HEAP
+
+config TLK_FREERTOS_USE_COMMON_CONFIG
+    bool "Use common FreeRTOSConfig.h file"
+    default y
+    help
+        Includes the FreeRTOSConfig.h as the main configuration.
+        If you need a custom FreeRTOSConfig.h file, disable this config
+        and set TLK_FREERTOS_CONFIG variable in CMake to directory containing your config file.
+
+if TLK_FREERTOS_USE_COMMON_CONFIG
+
+config TLK_FREERTOS_TICK_RATE_HZ
+    int "Tick rate (Hz)"
+    default 1000
+    range 1 32000
+    help
+        Must divide the mtime frequency evenly.
+
+config TLK_FREERTOS_MAX_PRIORITIES
+    int "Number of task priorities"
+    default 5
+    range 2 32
+
+config TLK_FREERTOS_IDLE_STACK_SIZE
+    int "Idle task stack size (bytes)"
+    default 1024 if TLK_FREERTOS_TICKLESS_IDLE
+    default 512
+    range 256 65536
+
+menuconfig TLK_FREERTOS_TIMERS
+    bool "Software timers"
+    default y
+
+if TLK_FREERTOS_TIMERS
+
+config TLK_FREERTOS_TIMER_TASK_STACK_SIZE
+    int "Timer task stack size (bytes)"
+    default 1024
+    range 256 65536
+
+endif # TLK_FREERTOS_TIMERS
+
+config TLK_FREERTOS_IDLE_WFI
+    bool "Wait for interrupt in the idle task"
+    default y
+    help
+        The idle task stops the core with WFI until the next interrupt.
+
+config TLK_FREERTOS_TICKLESS_IDLE
+    bool "Suspend in the idle task (tickless idle)"
+    depends on TLK_PM_SUSPEND
+    help
+        When every task is blocked long enough, the idle task stops the tick and enters
+        the PM suspend until the next kernel timeout. The kernel tick count is corrected
+        on wakeup, so an earlier wakeup (e.g. a GPIO) is handled as well.
+        The PM hooks run on the idle task stack.
+
+config TLK_FREERTOS_TICKLESS_DEEP_RETENTION
+    bool "Deep retention for long idle periods"
+    depends on TLK_FREERTOS_TICKLESS_IDLE && TLK_PM_RAM_RETENTION_ENABLE
+    default y
+    help
+        Idle periods longer than the deep retention minimal duration plus its wakeup cost
+        use the deep retention instead of the suspend, if no driver prevents it.
+
+config TLK_FREERTOS_ASSERT
+    bool "Enable kernel asserts"
+    default y
+    help
+        A failed configASSERT() logs the file and line, then halts.
+
+choice TLK_FREERTOS_STACK_OVERFLOW_CHECK
+    prompt "Task stack overflow check"
+    default TLK_FREERTOS_STACK_OVERFLOW_CHECK_NONE
+    help
+        On overflow, the task name is logged and the system halts.
+
+config TLK_FREERTOS_STACK_OVERFLOW_CHECK_NONE
+    bool "None"
+
+config TLK_FREERTOS_STACK_OVERFLOW_CHECK_METHOD_1
+    bool "Method 1 (check stack pointer on context switch)"
+
+config TLK_FREERTOS_STACK_OVERFLOW_CHECK_METHOD_2
+    bool "Method 2 (method 1 + check stack end pattern)"
+
+endchoice # TLK_FREERTOS_STACK_OVERFLOW_CHECK
+
+config TLK_FREERTOS_STACK_OVERFLOW_CHECK_METHOD
+    int
+    default 0 if TLK_FREERTOS_STACK_OVERFLOW_CHECK_NONE
+    default 1 if TLK_FREERTOS_STACK_OVERFLOW_CHECK_METHOD_1
+    default 2 if TLK_FREERTOS_STACK_OVERFLOW_CHECK_METHOD_2
+
+endif # TLK_FREERTOS_USE_COMMON_CONFIG
+
+endif # TLK_FREERTOS_KERNEL

@@ -1,0 +1,23 @@
+kind: module
+package:
+  name: freertos-kernel
+  version: 0.1.0
+  vendor: Telink
+  description: Telink port of FreeRTOS Kernel
+  sdk: ^0.4.2
+module:
+  module_dir: FreeRTOS_Kernel
+integrity:
+  .gitignore: 546a453ef564e80e002766591dc695b6ff0001827054f542a0b0fe96b86e295e
+  CMakeLists.txt: 422aadedc7ba1c13c72acb3758d57bbe3918a411ccff594ad78d4ae2e8f6977c
+  config/FreeRTOSConfig.h: 828ebe6ae95746991f7f4686681a51726bdb707dff676e8a0bdd1fe35a77fc33
+  Kconfig: 6e69ddc7db7e0568bf1a3eca1faff56483e7808cdc8a75aba786535af8a01f6a
+  port/tlk_freertos_heap.c: 95699f65cc36918c50500731616f6cd4f37282194487672847b6b1f059370b4a
+  port/tlk_freertos_heap.cpp: 2c094a1d9dfbc1df268af5dc68703cbfe90bc98057cd0598df7dd64ed2d56a45
+  port/tlk_freertos_port.c: 1c5e7c28d55cf837b91273a989cebb79c3b404a7fa4a15074394b9caf164acf1
+  README.md: 194acc06c0e88aa20be29e4218bbd5261a08b8c277a08a84c8b1c30902cb7b7d
+dependencies:
+  upstream:
+    git: https://github.com/FreeRTOS/FreeRTOS-Kernel.git
+    rev: 8a59a4b19bf72977819feddef87d41163ced7004
+    path: repo
